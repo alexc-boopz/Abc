@@ -52,3 +52,13 @@ Rules from that:
 10. When the Windsor YouTube data for newer parts arrives (it lags ~3 days), compare engaged_views/views and the retention curve of Part 36 against Parts 30-35 and note what changed here.
 
 "You decide" episodes: before making the next part, read the comments on the vote video (Windsor connector "youtube", fields comment_video_id, comment_text, date range since it was posted) and follow the option with more votes; with no votes, pick the funnier one and say "you didn't vote, so Mochi picked" in the hook.
+
+## Music (from Dec 14): use kit/music.py
+
+`music.py` renders real General MIDI instruments (glockenspiel, celesta, music box, pizzicato strings, tuba, brass, strings, timpani, drums) with reverb, plus synthesized sound effects. It installs its own renderer (`tinysoundfont`) on first use and needs a General MIDI .sf2 file (`/usr/share/sounds/sf2/TimGM6mb.sf2`). Use it for every new episode instead of hand-made numpy synths: build a `music.Mix(end)`, add `cue(tune, t0, t1, style=..., bpm=..., minor=...)` sections at the scene starts, `sting()` accents on the jokes (ding, sad, fanfare, chime, question), `sfx()` hits and `bed()` ambience, then `save(path)`. Styles: jolly, musicbox, tension, triumph, sneaky. Change tune, style and tempo per section to follow the story, and vary them episode to episode. See ep36.py for an example. Run `python3 music.py` for a demo of every tune.
+
+Only public-domain melodies (published before 1929) go in `CAROLS`: Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Carol of the Bells (Shchedryk), Silent Night, God Rest Ye Merry Gentlemen, Joy to the World. Original melodies are welcome too. Never add a modern song (Rudolph, Frosty, Jingle Bell Rock, All I Want for Christmas, Last Christmas, Let It Snow, Feliz Navidad, etc.): YouTube's Content ID would claim or mute the video.
+
+## Holiday season (Dec 14 to Dec 26)
+
+Every episode made between Dec 14 and Dec 26 is a Christmas episode: snow (`fall` layers, see `rain_items` in ep36.py), lights, a Santa hat on Mochi (`santa_hat` in ep36.py), a holiday premise (gifts, Secret Santa, the Christmas tree, ugly sweaters, cookies for Santa, New Year's resolutions after the 25th), and a carol-based score. Still follow the format rotation and every rule in "What works". Plan a special for the 11:30 slot on Dec 25 (Kenji tries to give Mochi the perfect gift; feel-good ending). From Dec 27 go back to normal themes.

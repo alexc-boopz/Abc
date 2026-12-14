@@ -6,8 +6,11 @@ import run_ep
 from run_ep import run
 from ep33 import pigeon, window
 from ep35 import curb_box, house, gerald, HAND
+import music
 
 # Part 36: Homeless (+1 cat). FORMAT: You decide (two-choice cliffhanger, comments pick Part 37).
+# CHRISTMAS EDITION (Dec 14): snow, lights, Santa hat on Mochi, score from music.py with
+# public-domain carols (Jingle Bells in a sad minor music box, Carol of the Bells for the vote).
 # Pays off Part 35's tease. Built on the Dec 14 research playbook (kit/README.md "What works"):
 # - our analytics: most feed viewers swipe in the first seconds, and half the rest leave at
 #   5-8 s when old episodes switched from the hook to a setup scene. So: no setup scene,
@@ -58,8 +61,8 @@ def lambo_spr():
 
 
 def mochi_spr(expr="neutral", s=0.33, acc=()):
-    w, h = int(620 * s), int(640 * s)
-    return sprite(lambda im: cat(im, w / 2, h * 0.47, s, expr, acc=acc), w, h)
+    w, h = int(620 * s), int(760 * s)
+    return sprite(lambda im: (cat(im, w / 2, h * 0.47, s, expr, acc=acc), santa_hat(im, w / 2, h * 0.47, s)), w, h)
 
 
 def box_spr(lbl="KENJI TOWER"):
@@ -77,31 +80,65 @@ def rain(d, seed=36, n=90, col=(200, 215, 255)):
         d.line([(x, y), (x - 10, y + 46)], fill=col, width=3)
 
 
-def rain_layer(seed):
+def snow_layer(seed, n, r0, r1, alpha=235):
     im = Image.new("RGBA", (W * K, H * K), (0, 0, 0, 0))
-    rain(D(im), seed, 70, (220, 230, 255))
-    return im.resize((W, H), Image.BILINEAR)
+    d = D(im)
+    rr = random.Random(seed)
+    for _ in range(n):
+        x, y, r = rr.uniform(0, 1080), rr.uniform(0, 1920), rr.uniform(r0, r1)
+        for yy in (y, y - 1920, y + 1920):      # wraps cleanly when it scrolls
+            d.ell((x - r, yy - r, x + r, yy + r), fill=(255, 255, 255, alpha), width=0, outline=None)
+    return im.resize((W, H), Image.LANCZOS)
 
 
-def rain_items(dur, step=0.2):
-    """Three rain layers that cycle so the rain actually falls."""
-    out, t, k = [], 0.0, 0
-    while t < dur:
-        out.append(dict(img=RAIN_L[k % 3], t=t, xy=(540, 960), pop=False, sprite=True, until=t + step))
-        t += step
-        k += 1
-    return out
+SNOW_BIG = snow_layer(1, 60, 7, 12)
+SNOW_SMALL = snow_layer(2, 140, 2.5, 5, 200)
 
 
-RAIN_L = [rain_layer(100 + i) for i in range(3)]
+def rain_items(dur, step=None, phase=0.0):
+    """Falling snow: two layers at different speeds (parallax)."""
+    return [dict(img=SNOW_SMALL, t=0.0, xy=(540, 960), pop=False, sprite=True, fall=110, phase=phase),
+            dict(img=SNOW_BIG, t=0.0, xy=(540, 960), pop=False, sprite=True, fall=240, phase=phase)]
+
+
+def lights(d, pts, seed=1):
+    cols = [(255, 60, 60), (60, 220, 90), (255, 210, 40), (80, 160, 255)]
+    d.line(pts, fill=(30, 40, 30), width=4)
+    for i in range(len(pts) - 1):
+        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+        for k in range(6):
+            x, y = x0 + (x1 - x0) * (k + .5) / 6, y0 + (y1 - y0) * (k + .5) / 6 + 14
+            c = cols[(i * 6 + k) % 4]
+            d.ell((x - 16, y - 16, x + 16, y + 16), fill=tuple(min(255, v + 60) for v in c) + (90,), width=0, outline=None)
+            d.ell((x - 9, y - 9, x + 9, y + 9), fill=c, width=3)
+
+
+def wreath(d, cx, cy, r=60):
+    d.ell((cx - r, cy - r, cx + r, cy + r), fill=(40, 140, 70), width=6)
+    d.ell((cx - r * .5, cy - r * .5, cx + r * .5, cy + r * .5), fill=(120, 70, 50), width=5)
+    for k in range(8):
+        a = k * math.pi / 4
+        d.ell((cx + r * .75 * math.cos(a) - 8, cy + r * .75 * math.sin(a) - 8,
+               cx + r * .75 * math.cos(a) + 8, cy + r * .75 * math.sin(a) + 8), fill=(230, 40, 50), width=0, outline=None)
+    d.poly([(cx - 25, cy + r - 10), (cx + 25, cy + r - 10), (cx, cy + r + 20)], fill=(230, 40, 50), width=4)
+
+
+def santa_hat(img, cx, cy, s):
+    d = D(img)
+    P = lambda x, y: (cx + x * s, cy + y * s)
+    d.poly([P(-150, -210), P(150, -210), P(60, -360), P(230, -330)], fill=(220, 40, 50), width=max(4, int(7 * s)))
+    d.ell((*P(195, -370), *P(265, -300)), fill=WH, width=max(3, int(5 * s)))
+    d.rect((*P(-165, -250), *P(165, -190)), fill=WH, width=max(3, int(6 * s)), r=int(28 * s))
 
 
 def street(d):
     house(d)
-    d.rect((0, 1180, 1080, 1920), fill=(95, 100, 115), width=0, outline=None)
-    d.rect((0, 1180, 1080, 1230), fill=(170, 170, 180), width=5)
-    for k in range(6):   # puddles
-        d.ell((60 + k * 170, 1600 + (k % 2) * 90, 200 + k * 170, 1640 + (k % 2) * 90), fill=(130, 150, 190), width=0, outline=None)
+    lights(d, [(480, 290), (800, 50), (1120, 290)])
+    wreath(d, 700, 800)
+    d.rect((0, 1180, 1080, 1920), fill=(225, 232, 245), width=0, outline=None)
+    d.rect((0, 1180, 1080, 1230), fill=(245, 248, 255), width=5)
+    for k in range(6):   # snow drifts
+        d.ell((40 + k * 180, 1560 + (k % 2) * 110, 260 + k * 180, 1650 + (k % 2) * 110), fill=(245, 248, 255), width=0, outline=None)
 
 
 def curb_front(expr="shock", mochi="neutral"):
@@ -109,6 +146,7 @@ def curb_front(expr="shock", mochi="neutral"):
         kenji(img, 360, 1130, 0.36, expr)
         curb_box(D(img), 450, 1390)
         cat(img, 700, 1250, 0.33, mochi)
+        santa_hat(img, 700, 1250, 0.33)
     return f
 
 
@@ -120,7 +158,9 @@ def hotel_bldg(d):
     d.rect((130, 180, 950, 290), fill=(40, 30, 40), width=7, r=10)
     d.text((540, 235), "HOTEL", 80, (255, 210, 80), font=ANTON)
     d.rect((420, 1000, 660, 1300), fill=(60, 35, 30), width=7)     # door
-    d.rect((0, 1300, 1080, 1920), fill=(60, 60, 75), width=0, outline=None)
+    d.rect((0, 1300, 1080, 1920), fill=(220, 228, 242), width=0, outline=None)
+    lights(d, [(130, 300), (540, 330), (950, 300)])
+    wreath(d, 540, 1060, 45)
 
 
 def bench(d, y=1260):
@@ -156,13 +196,11 @@ def mansion(d, cx, cy):
 def p_curb(img):
     d = D(img)
     street(d)
-    rain(d, 3)
 
 
 def p_hotel(img):
     d = D(img)
     hotel_bldg(d)
-    rain(d, 5, 50)
 
 
 def f_hotel(img):
@@ -172,7 +210,8 @@ def f_hotel(img):
 def p_bench(img):
     d = D(img)
     bench(d)
-    rain(d, 7, 50)
+    d.rect((0, 1500, 1080, 1920), fill=(225, 232, 245), width=0, outline=None)
+    d.rect((80, 1250, 1000, 1275), fill=WH, width=0, outline=None)   # snow on the bench
 
 
 def f_bench(img):
@@ -184,7 +223,7 @@ def f_bench(img):
 
 def p_tower(img):
     d = D(img)
-    d.rect((0, 1300, 1080, 1920), fill=(95, 100, 115), width=0, outline=None)
+    d.rect((0, 1300, 1080, 1920), fill=(225, 232, 245), width=0, outline=None)
     for k in range(10):                     # wind streaks
         y = 200 + k * 110
         d.line([(60 + (k % 3) * 80, y), (420 + (k % 3) * 80, y - 30)], fill=(230, 240, 255), width=6)
@@ -215,7 +254,7 @@ hook_items = rain_items(2.2) + [
     S(hoodie_spr(), 0.0, (930, 520), to=(380, 1300), mt=0.55, until=0.6),
     S(lambo_spr(), 0.35, (950, 520), to=(560, 1290), mt=0.55, until=0.95),
     dict(XS("MOM KICKED HIM OUT", WH, 92, 0.0, (465, 230), ang=-3, wob=2, maxw=840), pop=False),
-    CS(["his cat came too."], 0.9, 390, 46, bg=(255, 200, 120)),
+    CS(["a week before Christmas.", "his cat came too."], 0.9, 410, 44, bg=(255, 200, 120)),
 ]
 scenes = [
     scene(RAINY, 2.2, props=p_curb, front=curb_front("shock", "neutral"), items=hook_items,
@@ -228,18 +267,18 @@ scenes = [
     # 2 (2.6 s): hotel, pets free, humans $200 -> Mochi walks in alone (gag lands at ~5-7 s)
     scene(HOTEL, 2.6, props=p_hotel, front=f_hotel,
           items=rain_items(2.6, 0.25) + [
-              CS(["PETS: FREE", "HUMANS: $200"], 0.05, 420, 50, bg=WH),
+              CS(["PETS: FREE", "HUMANS: $400", "(holiday rate)"], 0.05, 450, 46, bg=WH),
               S(mochi_spr("smug", 0.3), 0.5, (760, 1350), to=(540, 1200), mt=0.9, until=1.5),
               XS("*door closes*", WH, 70, 1.5, (465, 700), ang=-4, wob=3)],
           fx=dict(shake=(1.5, 1.8, 12))),
     # 3 (2.0 s): park bench taken by the pigeon (sleep mask)
     scene(PARK, 2.0, props=p_bench, front=f_bench,
-          items=[CS(["the bench?"], 0.05, 380, 46, bg=WH),
+          items=rain_items(2.0, phase=3.0) + [CS(["the bench?"], 0.05, 380, 46, bg=WH),
                  XS("TAKEN.", (255, 120, 200), 120, 0.8, (465, 620), ang=-5, wob=3)]),
     # 4 (2.6 s): builds a cardboard tower, the wind takes it; Mochi sleeps in the last box
     scene(WINDY, 2.6, props=p_tower,
           front=lambda img: kenji(img, 250, 1300, 0.36, "joy"),
-          items=[XS("KENJI TOWER", WH, 90, 0.05, (465, 300), ang=-3, wob=2),
+          items=rain_items(2.6, phase=5.0) + [XS("KENJI TOWER", WH, 90, 0.05, (465, 300), ang=-3, wob=2),
                  S(box_spr(), 0.05, (640, 1250), to=(1300, 700), mt=0.6, until=1.4),
                  S(box_spr("FLOOR 2"), 0.05, (640, 1050), to=(1350, 400), mt=0.5, until=1.4),
                  S(box_spr("PENTHOUSE"), 0.05, (640, 850), to=(1400, 150), mt=0.45, until=1.4),
@@ -272,99 +311,33 @@ scenes = [
 ]
 
 
-# ---------------------------------------------------------------- custom score: rainy pizzicato, 104 BPM, A minor
-def score(path, starts, end, tension, fail, twist, dings=(), booms=(), seed=36):
-    SR = 44100
-    N = int(SR * end)
-    mix = np.zeros(N)
-    rng = np.random.default_rng(seed)
-    note = lambda m: 440 * 2 ** ((m - 69) / 12)
-
-    def add(sig, t, g=1.0):
-        i = int(t * SR)
-        if 0 <= i < N:
-            j = min(N, i + len(sig))
-            mix[i:j] += sig[: j - i] * g
-
-    def pizz(m, dur=0.35):
-        t = np.arange(int(dur * SR)) / SR
-        f = note(m)
-        s = np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t) + 0.1 * np.sin(6 * np.pi * f * t)
-        return s * np.exp(-t * 11) * np.minimum(1, t / 0.002)
-
-    def tuba(m, dur):
-        t = np.arange(int(dur * SR)) / SR
-        ph = note(m) * t
-        s = (2 * (ph % 1) - 1) * 0.5 + np.sin(2 * np.pi * ph) * 0.5
-        return s * np.minimum(1, t / 0.02) * np.exp(-t * 3)
-
-    def thud():
-        t = np.arange(int(0.5 * SR)) / SR
-        return np.sin(2 * np.pi * np.cumsum(50 + 90 * np.exp(-t * 18)) / SR) * np.exp(-t * 8)
-
-    def slam():
-        n = int(0.4 * SR)
-        return thud()[:n] * 1.2 + rng.standard_normal(n) * np.exp(-np.linspace(0, 12, n)) * 0.6
-
-    def wind(d=1.0):
-        n = int(d * SR)
-        s = np.cumsum(rng.standard_normal(n))
-        s -= np.linspace(s[0], s[-1], n)
-        s /= np.max(np.abs(s)) + 1e-9
-        return s * np.sin(np.linspace(0, np.pi, n)) * 0.8
-
-    def drum_roll(d):
-        n = int(d * SR)
-        s = rng.standard_normal(n) * (0.5 + 0.5 * np.sin(2 * np.pi * 28 * np.arange(n) / SR) ** 2)
-        return s * np.linspace(0.1, 0.6, n)
-
-    # soft rain bed the whole way
-    rn = rng.standard_normal(N)
-    rn = np.convolve(rn, np.ones(30) / 30, mode="same")
-    mix += rn * 0.5
-    beat = 60 / 104
-    line = [57, 60, 64, 60, 62, 65, 64, 60, 57, 59, 60, 64, 62, 60, 59, 56]
-    bass = [45, 45, 41, 41, 43, 43, 40, 40]
-    t, b = 0.15, 0
-    while t < tension[0] - 0.05:
-        add(pizz(line[b % 16] + 12), t, 0.22)
-        if b % 2 == 0:
-            add(tuba(bass[(b // 2) % 8] - 12, beat * 1.6), t, 0.3)
-        b += 1
-        t += beat / 2
-    # choice: drum roll + rising pizz, ending on an open question chord
-    add(drum_roll(tension[1] - tension[0] - 0.3), tension[0], 0.7)
-    for k in range(8):
-        add(pizz(57 + k * 2 + 12, 0.3), tension[0] + k * 0.3, 0.2)
-    for m in (69, 72, 76, 78):
-        add(pizz(m, 1.2), tension[1] - 0.25, 0.18)
-    # back on the curb: the opening groove again (so the loop point sounds continuous)
-    t, b = twist, 0
-    while t < end - 0.1:
-        add(pizz(line[b % 16] + 12), t, 0.22)
-        if b % 2 == 0:
-            add(tuba(bass[(b // 2) % 8] - 12, beat * 1.6), t, 0.3)
-        b += 1
-        t += beat / 2
-    add(slam(), 0.0, 1.0)
-    add(slam(), fail + 1.35, 0.9)             # hotel door closes (scene 2 at 1.5 s)
-    for s in starts[1:]:
-        add(wind(0.25), s - 0.12, 0.35)
-    for t in booms:
-        add(wind(0.9), t, 0.8)
-    for t in dings:
-        add(pizz(88, 0.5), t, 0.3)
-        add(pizz(95, 0.5), t + 0.06, 0.25)
-    fo = int(0.25 * SR)
-    mix[-fo:] *= np.linspace(1, 0.4, fo)      # short fade: keeps the loop seamless
-    mix = np.tanh(mix * 1.1)
-    mix /= np.max(np.abs(mix)) + 1e-9
-    pcm = (mix * 0.89 * 32767).astype(np.int16)
-    with wave.open(path, "wb") as w:
-        w.setnchannels(2)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes(np.repeat(pcm[:, None], 2, axis=1).tobytes())
+# ---------------------------------------------------------------- Christmas score (music.py, public-domain carols)
+def score(path, starts, end, *_a, **_k):
+    st = list(starts)
+    m = music.Mix(end)
+    # sad, slow, minor-key Jingle Bells on a music box while he's on the curb / at the hotel / bench / tower
+    m.cue("jingle_bells", 0.0, st[5], style="musicbox", bpm=112, minor=True)
+    m.bed("wind", 0.0, end, 0.5)
+    # hope: two offers arrive -> Jingle Bells turns major and jolly with sleigh bells
+    m.sting(st[5] + 0.02, "chime")
+    m.cue("jingle_bells", st[5], st[6], style="jolly", bpm=160)
+    # the vote: Carol of the Bells ostinato, timpani and heartbeat
+    m.cue("carol_of_the_bells", st[6], st[7], style="tension", bpm=165)
+    m.sting(st[7] - 0.12, "question")
+    # back on the curb: the opening music again from the top, so the loop point is seamless
+    m.cue("jingle_bells", st[7], end, style="musicbox", bpm=112, minor=True)
+    # sound effects on the gags
+    m.sfx("slam", 0.0, 1.0)
+    m.sfx("whoosh", 0.02, 0.8)
+    m.sfx("whoosh", 0.37, 0.7)
+    m.sting(st[1] + 1.0, "sad")              # "he has $3."
+    m.sfx("slam", st[2] + 1.5, 0.9)          # hotel door closes on him
+    m.sfx("scratch", st[3] + 0.8, 0.7)       # TAKEN.
+    m.sfx("wind", st[4] + 0.5, 1.0)          # *WHOOSH*
+    m.sting(st[6] + 1.3, "ding", 0.8)        # YOU DECIDE.
+    for t in st[1:]:
+        m.sfx("whoosh", t - 0.12, 0.35)
+    m.save(path, fade=0.15)
 
 
 run_ep.build_audio = score

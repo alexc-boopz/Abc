@@ -361,6 +361,11 @@ def render_scene(name, base, dur, items, zoom=(1.0, 1.05), shake=None, speed=Non
                 im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.BILINEAR)
                 if ang:
                     im = im.rotate(ang, Image.BICUBIC, expand=True)
+            if "fall" in it:  # full-frame layer scrolling down at "fall" px/s, wrapping (snow, rain)
+                off = int((it["fall"] * (lt + it.get("phase", 0.0))) % H)
+                fr.alpha_composite(im, (0, off - H))
+                fr.alpha_composite(im, (0, off))
+                continue
             cx, cy = it["xy"]
             if "to" in it:  # optional motion: glide from xy to "to" over "mt" seconds (ease out)
                 k = min(1.0, lt / it.get("mt", 0.5))
