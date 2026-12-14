@@ -62,3 +62,17 @@ Only public-domain melodies (published before 1929) go in `CAROLS`: Jingle Bells
 ## Holiday season (Dec 14 to Dec 26)
 
 Every episode made between Dec 14 and Dec 26 is a Christmas episode: snow (`fall` layers, see `rain_items` in ep36.py), lights, a Santa hat on Mochi (`santa_hat` in ep36.py), a holiday premise (gifts, Secret Santa, the Christmas tree, ugly sweaters, cookies for Santa, New Year's resolutions after the 25th), and a carol-based score. Still follow the format rotation and every rule in "What works". Plan a special for the 11:30 slot on Dec 25 (Kenji tries to give Mochi the perfect gift; feel-good ending). From Dec 27 go back to normal themes.
+
+## Animation (from Part 36): use kit/anim.py for every new episode
+
+Parts 1-35 were still pictures that zoom and shake (`make.py`, `run_ep.py`). From Part 36 every episode is animated frame by frame with `anim.py` (skia; it installs `skia-python` itself on first import). Do not make new episodes with make.py/run_ep.py; keep them only to re-render old parts.
+
+What it gives you (see ep36.py for a full episode):
+- Rigged characters, redrawn every frame: `Human(KENJI | MOM | GERALD | HANA, x, y, s)`, `Cat(...)` (Mochi; `hat="santa"|"crown"`, `acc=("tie","glasses","scarf")`), `Pigeon(..., mask=True)`. They breathe, blink, sway, and have bendy rubber-hose arms and legs.
+- Direct them with `.at(t, x=, y=, s=, move=secs, walk=secs, talk=secs, hide=secs, pose=, expr=, flip=)`. Human poses: idle, hips, cheer, wave, shrug, point, hold, facepalm, think, cold, panic, type, present, beg, phone. Human expressions: neutral, joy, smile, smug, shock, sad, worried, angry, shout, intense, sleep. Cat expressions: neutral, smug, stare, happy, sleep, shock. `look` tracks set eye direction. `prop` draws something in a human's hands (see `phone_in_hand`).
+- `Prop(f, x, y, s)` for any object drawn by `f(cv, t)`. Animate it by giving `x.k`, `y.k`, `rot.k` keyframes (thrown objects, flying boxes, slamming doors).
+- Backgrounds are layers `[(parallax, fn), ...]`: sky, stars, moon, clouds, skyline, house (lights, wreath, snow roof), lamp_post (light cone), room (interior with window), xmas_tree, string_lights, ground, snow_piles, plus `Snow(...)` and `Rain(...)` particles (put a `near=True` Snow in `fg` too, for depth).
+- `Cam((x, y, zoom), (x, y, zoom), shake=(t0, t1, px))` moves the camera through each scene. Text overlays are the same XS/CS/BS/TS items as before (safe-zone checked).
+- `python3 epN.py --check --more` writes a contact sheet (two frames per scene). `anim.still(scene, t, path)` saves one frame. A 20 s episode renders in about 1.5 minutes.
+
+Rules: something must move in every shot (a walk, a gesture, a talk, a prop flying, the camera). Keep faces big, which means character scale 0.45-0.6 for full body and about 1.0 for close-ups. Use 2-3 sets per episode with real depth (sky, far, mid and ground layers). Check frame 1 with `anim.still(scenes[0], 0, ...)`: eyes open, headline full-size (`pop=False`), characters mid-action.
