@@ -347,7 +347,7 @@ def render_scene(name, base, dur, items, zoom=(1.0, 1.05), shake=None, speed=Non
         if sl:
             fr.alpha_composite(sl[(f // 3) % 3])
         for it in items:
-            if t < it["t"]:
+            if t < it["t"] or t >= it.get("until", 1e9):
                 continue
             im = it["img"]
             lt = t - it["t"]
@@ -362,6 +362,10 @@ def render_scene(name, base, dur, items, zoom=(1.0, 1.05), shake=None, speed=Non
                 if ang:
                     im = im.rotate(ang, Image.BICUBIC, expand=True)
             cx, cy = it["xy"]
+            if "to" in it:  # optional motion: glide from xy to "to" over "mt" seconds (ease out)
+                k = min(1.0, lt / it.get("mt", 0.5))
+                k = 1 - (1 - k) ** 2
+                cx, cy = cx + (it["to"][0] - cx) * k, cy + (it["to"][1] - cy) * k
             fr.alpha_composite(im, (int(cx - im.width / 2), int(cy - im.height / 2)))
         if flash and f < 3:
             wh = Image.new("RGBA", (W, H), (255, 255, 255, int(255 * (1 - f / 3))))

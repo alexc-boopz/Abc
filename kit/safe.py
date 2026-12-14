@@ -61,6 +61,8 @@ def check_safe(scenes):
     for i, fn in enumerate(scenes):
         _, _, items, _ = fn()
         for j, it in enumerate(items):
+            if it.get("sprite"):
+                continue  # picture-only items (no text) may move off the safe column
             w, h = it["img"].size
             cx, cy = it["xy"]
             m = 12 if it.get("wobble") else 0

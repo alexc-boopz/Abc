@@ -31,3 +31,24 @@ Formats:
 8. You decide: ends on a two-choice cliffhanger ("A or B? comment"); the next part follows the more fun option.
 9. Flashback: Kenji as a kid, or how he first met Mochi; softer and funnier, with no money angle.
 10. Interview / documentary: talking-head shots of mom, the pigeon and Gerald describing Kenji's latest disaster, mockumentary style.
+
+## What works (research, 2026-12-14). Every new episode follows this.
+
+Our own YouTube Analytics (Windsor, Parts 1-29, data to Dec 14) is the evidence; vendor blogs mostly disagree with each other and cite nothing.
+- Views are tiny (0-259 per Short, avg ~70) and falling. 1,680 of ~1,820 views came from the Shorts feed, but only 449 (27%) were "engaged views": about 3 in 4 feed viewers swipe away in the first seconds. The first frame is the whole battle.
+- Retention on our best three (Parts 3, 6, 7): ~100% until 8% of the video, then a cliff to ~50% by 13% (about seconds 5-8 of a 60 s Short). That is exactly where old episodes left the hook for a setup scene. Average view duration was 12-24 s no matter how long the video was.
+- Best titles were concrete and self-contained: "His boss is a cat. His OWN cat." (259), "He rented out his own bathtub for $500" (160), "He put his rent into a coin named after his cat" (145). Part 7 (raised $20M for an AI that was just him) kept the most viewers (41%).
+
+Rules from that:
+1. Frame 1 = a face + motion + one 3-6 word line. Never a title card, logo or "PART N". Start mid-action (something flying, slamming, falling). Turn off the white flash in scene 0 (`fx=dict(flash=False)`) and the headline pop (`pop=False`) so the first frame is fully drawn. `make.py` supports moving sprites: an item with `to=(x, y)`, `mt` (seconds) and `until` (seconds); mark picture-only items `sprite=True` so `check_safe` skips them.
+2. No setup scene. The premise is in the first line; the first joke lands before 4 s and another inside 5-8 s; a new beat every ~2 s.
+3. Length 18-30 s (median of 46 animated Shorts over 60M views: 16 s for character comedy, 40 s for story/jokes, per cleancapture.co.uk/animated-shorts-hook-study). Our viewers give us ~15-20 s.
+4. Stand-alone for strangers: most viewers are not subscribers. Callbacks are a bonus, never needed to get the joke. No "Part N" in the title or hook; keep "Follow for Part N+1" in the description.
+5. Loop: the last shot matches the first (same set, same framing) and the music doesn't fade to silence, so a replay feels continuous.
+6. End on a comment prompt (a choice, a question). The "You decide" format does this naturally.
+7. Less text: one short caption per beat, big. Speech bubbles over paragraphs.
+8. Titles: a concrete, visual situation with a twist in under 50 characters, no "Part", one emoji max.
+9. YouTube's July 2026 inauthentic-content update names "characters put in the same situation over and over again with the same outcome" as non-monetizable (tubefilter.com, 2026-07-13). Keep rotating formats AND outcomes; never reuse a script shape with words swapped.
+10. When the Windsor YouTube data for newer parts arrives (it lags ~3 days), compare engaged_views/views and the retention curve of Part 36 against Parts 30-35 and note what changed here.
+
+"You decide" episodes: before making the next part, read the comments on the vote video (Windsor connector "youtube", fields comment_video_id, comment_text, date range since it was posted) and follow the option with more votes; with no votes, pick the funnier one and say "you didn't vote, so Mochi picked" in the hook.
