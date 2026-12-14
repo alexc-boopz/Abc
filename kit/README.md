@@ -79,7 +79,7 @@ Rules: something must move in every shot (a walk, a gesture, a talk, a prop flyi
 
 ## Never miss a slot (user request, Dec 14)
 
-Keep posting every slot: 11:30, 15:30 and 19:30 New York time, one episode per run. The new animation, music and research rules must never delay or skip a post:
+Keep posting every slot. Since Dec 14 that means every 2 hours, day and night (00:30, 02:30, ... 22:30 New York time, 12 a day), one episode per run. The new animation, music and research rules must never delay or skip a post:
 - If anim.py or music.py fails (install error, crash) and a quick fix doesn't work, make the episode with the old make.py/run_ep.py pipeline and its numpy audio instead, post it on time, and note "fallback renderer" in the episode log row.
 - For a "You decide" follow-up, read the votes, but don't wait for them. With no votes, pick the funnier option and say so in the hook.
 - Keep scripts within the 18-30 s target so rendering stays fast (about 1.5 minutes for 20 s).
