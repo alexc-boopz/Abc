@@ -76,3 +76,11 @@ What it gives you (see ep36.py for a full episode):
 - `python3 epN.py --check --more` writes a contact sheet (two frames per scene). `anim.still(scene, t, path)` saves one frame. A 20 s episode renders in about 1.5 minutes.
 
 Rules: something must move in every shot (a walk, a gesture, a talk, a prop flying, the camera). Keep faces big, which means character scale 0.45-0.6 for full body and about 1.0 for close-ups. Use 2-3 sets per episode with real depth (sky, far, mid and ground layers). Check frame 1 with `anim.still(scenes[0], 0, ...)`: eyes open, headline full-size (`pop=False`), characters mid-action.
+
+## Never miss a slot (user request, Dec 14)
+
+Keep posting every slot: 11:30, 15:30 and 19:30 New York time, one episode per run. The new animation, music and research rules must never delay or skip a post:
+- If anim.py or music.py fails (install error, crash) and a quick fix doesn't work, make the episode with the old make.py/run_ep.py pipeline and its numpy audio instead, post it on time, and note "fallback renderer" in the episode log row.
+- For a "You decide" follow-up, read the votes, but don't wait for them. With no votes, pick the funnier option and say so in the hook.
+- Keep scripts within the 18-30 s target so rendering stays fast (about 1.5 minutes for 20 s).
+- The only acceptable reason to miss a slot is that both free upload routes are out of quota. Leave the episode unposted for the next run, as before.
