@@ -35,6 +35,19 @@ from safe import XS, CS, TS, BS, SX, SAFE_R, SAFE_B, text_block, ARCH, ANTON  # 
 W, H, FPS = 1080, 1920, 30
 INK = (30, 20, 25)
 WHITE = (255, 255, 255)
+SMOOTH = False          # story mode: softer pose changes, real blinks, fluid keyframes (call smooth_mode())
+_NOBLINK = False
+
+
+def smooth_mode(on=True):
+    """Cinematic motion for slow story episodes. Call once at the top of epN.py, before building scenes."""
+    global SMOOTH
+    SMOOTH = on
+
+
+def _lid(phase, d=0.22):
+    """Eyelid opening 0..1 for a blink that starts at phase 0 (a smooth close and open)."""
+    return 1.0 if phase >= d else 0.5 + 0.5 * math.cos(2 * math.pi * phase / d)
 
 
 # =============================================================== basics
@@ -185,8 +198,37 @@ class Track:
             return k[0][1]
         for (t0, v0), (t1, v1) in zip(k, k[1:]):
             if t0 <= t <= t1:
+                if SMOOTH and len(k) > 2:
+                    return self._fluid(t)
                 return v0 if t1 == t0 else lerp(v0, v1, smooth((t - t0) / (t1 - t0)))
         return k[-1][1]
+
+    def _fluid(self, t):
+        """Monotone cubic through all keys: no stop-and-go at the middle keys, no overshoot."""
+        k = self.k
+        i = next(i for i in range(len(k) - 1) if k[i][0] <= t <= k[i + 1][0])
+
+        def one(g):
+            def slope(j):
+                h = k[j + 1][0] - k[j][0]
+                return (g(k[j + 1][1]) - g(k[j][1])) / h if h > 1e-9 else 0.0
+
+            def tan(j):
+                if j == 0 or j == len(k) - 1:
+                    return 0.0
+                a, b = slope(j - 1), slope(j)
+                return 0.0 if a * b <= 0 else 2 * a * b / (a + b)
+            h = k[i + 1][0] - k[i][0]
+            if h < 1e-9:
+                return g(k[i + 1][1])
+            u = (t - k[i][0]) / h
+            a, b = g(k[i][1]), g(k[i + 1][1])
+            return ((2 * u ** 3 - 3 * u * u + 1) * a + (u ** 3 - 2 * u * u + u) * h * tan(i) +
+                    (-2 * u ** 3 + 3 * u * u) * b + (u ** 3 - u * u) * h * tan(i + 1))
+        v = k[i][1]
+        if isinstance(v, (tuple, list)):
+            return tuple(one(lambda q, n=n: q[n]) for n in range(len(v)))
+        return one(lambda q: q)
 
 
 class Steps:
@@ -296,7 +338,7 @@ class Human(Actor):
 
     def _hands(self, t):
         cur, prev, since = self.pose(t)
-        k = smooth(since / 0.28)
+        k = smooth(since / (0.6 if SMOOTH else 0.28))
         out = []
         for side in (0, 1):
             a = POSES.get(prev, POSES["idle"])[side]
@@ -318,7 +360,7 @@ class Human(Actor):
         S = self.st
         expr = self.expr(t)[0]
         walking = self.walking(t)
-        ph = (t + self.seed) * 9.0
+        ph = (t + self.seed) * (6.5 if SMOOTH else 9.0)
         breath = math.sin((t + self.seed) * 2.6)
         bob = -10 * abs(math.sin(ph)) if walking else 3 * breath
         shiver = 4 * math.sin(t * 45) if self.pose(t)[0] == "cold" else 0
@@ -415,6 +457,10 @@ class Human(Actor):
                 draw(cv, ell(sd * 130, -40, 36, 60), S["hair"], w=4)
         # eyes
         blink = ((t + self.seed * 3.1 + 1.7) % 3.4) < 0.12
+        lid = 1.0
+        if SMOOTH:          # eyes also close for an instant while the expression changes
+            lid = min(_lid((t + self.seed * 3.1 + 1.7) % 3.4), _lid(max(0, self.expr(t)[2] + .09), .2))
+            blink = lid < 0.18
         lx, ly = self.look(t)
         ey = -20
         for sd in (-1, 1):
@@ -423,6 +469,8 @@ class Human(Actor):
                 cv.drawPath(self._arc(ex, ey + 5, 32, 18 if expr == "joy" else 2, up=(expr == "joy")), strokep(INK, 9))
                 continue
             rx, ry = (36, 46) if expr != "shock" else (40, 54)
+            if lid < 1:
+                cv.save(); cv.translate(0, ey + 8); cv.scale(1, lid); cv.translate(0, -ey - 8)
             draw(cv, ell(ex, ey, rx, ry), WHITE, w=6)
             if expr == "shock":
                 draw(cv, ell(ex + lx * 8, ey + ly * 8, 11, 11), INK, w=0)
@@ -436,13 +484,15 @@ class Human(Actor):
                 cv.drawRect(skia.Rect(ex - 50, ey - 60, ex + 50, ey - 2), fillp(S["skin"]))
                 cv.restore()
                 cv.drawPath(poly([(ex - 38, ey - 2), (ex + 38, ey - 2)], close=False), strokep(INK, 8))
+            if lid < 1:
+                cv.restore()
         # brows
         for sd in (-1, 1):
             ex = sd * 62
             if expr in ("angry", "shout", "intense"):
-                a, b = (ex - sd * 38, -88), (ex + sd * 30, -70)
+                a, b = (ex - sd * 36, -66), (ex + sd * 36, -92)
             elif expr in ("sad", "worried", "beg"):
-                a, b = (ex - sd * 34, -78), (ex + sd * 34, -96)
+                a, b = (ex - sd * 36, -100), (ex + sd * 36, -74)
             elif expr == "shock":
                 a, b = (ex - 34, -112), (ex + 34, -112)
             else:
@@ -457,7 +507,7 @@ class Human(Actor):
             cv.drawPath(ell(sd * 100, 50, 26, 13), fillp((255, 150, 160), 130))
         # mouth
         talk = self.talking(t)
-        open_ = (0.35 + 0.65 * abs(math.sin(t * 17))) if talk else 0.0
+        open_ = (0.35 + 0.65 * abs(math.sin(t * (10 if SMOOTH else 17)))) if talk else 0.0
         my = 85
         if S.get("mustache"):
             draw(cv, blob([(-80, 55), (-30, 40), (0, 52), (30, 40), (80, 55), (60, 75), (0, 66), (-60, 75)]), (235, 235, 240), w=5)
@@ -579,6 +629,10 @@ class Cat(Actor):
         draw(cv, head, None, w=7)
         # eyes
         blink = ((t + self.seed * 1.7 + 2.2) % 4.1) < 0.12
+        lid = 1.0
+        if SMOOTH:
+            lid = min(_lid((t + self.seed * 1.7 + 2.2) % 4.1, .26), _lid(max(0, self.expr(t)[2] + .09), .2))
+            blink = lid < 0.18
         lx, ly = self.look(t)
         for sd in (-1, 1):
             ex, ey = sd * 66, -12
@@ -589,6 +643,8 @@ class Cat(Actor):
                 cv.drawPath(p, strokep(INK, 8))
                 continue
             rx, ry = (34, 40) if expr != "shock" else (40, 48)
+            if lid < 1:
+                cv.save(); cv.translate(0, ey + 6); cv.scale(1, lid); cv.translate(0, -ey - 6)
             draw(cv, ell(ex, ey, rx, ry), (130, 200, 95), w=6)
             pw = 9 if expr != "shock" else 6
             draw(cv, ell(ex + lx * 8, ey + ly * 8, pw, 30 if expr != "shock" else 14), INK, w=0)
@@ -600,6 +656,8 @@ class Cat(Actor):
                 cv.drawRect(skia.Rect(ex - 50, ey - 60, ex + 50, cut), fillp(CAT_C))
                 cv.restore()
                 cv.drawPath(poly([(ex - 36, cut), (ex + 36, cut)], close=False), strokep(INK, 8))
+            if lid < 1:
+                cv.restore()
         if "glasses" in self.acc:
             for sd in (-1, 1):
                 draw(cv, rrect(sd * 66 - 52, -45, sd * 66 + 52, 20, 16), (20, 20, 30), w=5)
@@ -983,6 +1041,9 @@ class Scene:
         for it in self.items:
             if t < it["t"] or t >= it.get("until", 1e9):
                 continue
+            if "vec" in it:
+                it["vec"](cv, t)
+                continue
             key = id(it["img"])
             if key not in self._imgs:
                 self._imgs[key] = skia.Image.fromarray(np.ascontiguousarray(np.asarray(it["img"].convert("RGBA"))),
@@ -1005,13 +1066,38 @@ class Scene:
             cv.drawRect(skia.Rect(0, 0, W, H), fillp(WHITE, int(255 * (1 - t / 0.1))))
 
 
+def SUB(lines, t, y, until=1e9, size=66, color=WHITE, path=ARCH, x=SX, fade=0.45, stroke=15, gap=1.22, sprite=False):
+    """Story caption: vector text (sharp in 4K) that fades and drifts in and out instead of popping."""
+    lines = [lines] if isinstance(lines, str) else list(lines)
+    f = skia.Font(font(path), size)
+    w = max(f.measureText(q) for q in lines) + stroke * 2
+    h = size * gap * len(lines) + stroke
+
+    def vec(cv, now):
+        k = min(smooth((now - t) / fade), smooth((until - now) / fade))
+        if k <= 0.003:
+            return
+        cv.saveLayerAlpha(None, int(255 * k))
+        dy = 16 * (1 - smooth((now - t) / fade))
+        for i, q in enumerate(lines):
+            yy = y + dy + (i - (len(lines) - 1) / 2) * size * gap
+            b = skia.TextBlob.MakeFromString(q, f)
+            x0 = x - f.measureText(q) / 2
+            sh = strokep((0, 0, 0), stroke, 120); sh.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 9))
+            cv.drawTextBlob(b, x0, yy + size * .35 + 7, sh)
+            cv.drawTextBlob(b, x0, yy + size * .35, strokep(INK, stroke))
+            cv.drawTextBlob(b, x0, yy + size * .35, fillp(color))
+        cv.restore()
+    return dict(vec=vec, size=(w, h), t=t, until=until, xy=(x, y), sprite=sprite)
+
+
 def check_items(scenes):
     bad = 0
     for i, sc in enumerate(scenes):
         for j, it in enumerate(sc.items):
             if it.get("sprite"):
                 continue
-            w, h = it["img"].size
+            w, h = it["size"] if "vec" in it else it["img"].size
             cx, cy = it["xy"]
             m = 12 if it.get("wobble") else 0
             if cx + w / 2 + m > SAFE_R or cy + h / 2 + m > SAFE_B or cx - w / 2 - m < 0 or cy - h / 2 - m < 0:
@@ -1069,6 +1155,74 @@ def run(tag, scenes, score=None, check=False, sheet_at=0.85):
     else:
         os.replace(vid, final)
     print(tag, "done", round(end, 2))
+
+
+def frame(cv, scenes, i, t, xf=0.0, scale=1):
+    """Draw scene i at time t, dissolving from the previous scene during the first `xf` seconds."""
+    cv.save()
+    cv.resetMatrix()
+    cv.scale(scale, scale)
+    scenes[i].render(cv, t, i)
+    d = getattr(scenes[i], "xf", xf)
+    if i and t < d:
+        cv.saveLayerAlpha(None, int(255 * (1 - smooth(t / d))))
+        p = scenes[i - 1]
+        p.render(cv, p.dur + t, i - 1)
+        cv.restore()
+    cv.restore()
+
+
+def _hq_part(job):
+    tag, n, frames, scale, fps, xf, crf = job
+    out = f"/home/claude/video/{tag}_p{n}.mp4"
+    w, h = W * scale, H * scale
+    surf = skia.Surface(skia.ImageInfo.Make(w, h, skia.ColorType.kRGBA_8888_ColorType, skia.AlphaType.kPremul_AlphaType))
+    cv = surf.getCanvas()
+    proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}",
+                             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", str(crf), "-preset", "veryfast",
+                             "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709",
+                             "-color_primaries", "bt709", "-color_trc", "bt709",
+                             "-pix_fmt", "yuv420p", "-threads", "2", out], stdin=subprocess.PIPE)
+    for i, t in frames:
+        frame(cv, _HQ_SCENES, i, t, xf, scale)
+        proc.stdin.write(surf.makeImageSnapshot().tobytes())
+    proc.stdin.close()
+    if proc.wait():
+        raise RuntimeError("ffmpeg failed")
+    return out
+
+
+def run_hq(tag, scenes, score=None, scale=2, fps=60, xf=0.5, crf=20, jobs=None):
+    """Story-mode render: scale 2 = 2160x3840 (4K vertical), 60 fps, dissolves, one worker per CPU core.
+    `--check` writes the usual contact sheet instead."""
+    global _HQ_SCENES
+    import multiprocessing as mp
+    if "--check" in sys.argv:
+        return run(tag, scenes, score, check=True)
+    if check_items(scenes) and "--force" not in sys.argv:
+        sys.exit("fix safe-zone issues first")
+    _HQ_SCENES = scenes
+    fr = [(i, f / fps) for i, sc in enumerate(scenes) for f in range(int(round(sc.dur * fps)))]
+    jobs = jobs or os.cpu_count() or 2
+    parts = jobs * 4
+    cut = [len(fr) * k // parts for k in range(parts + 1)]
+    work = [(tag, k, fr[cut[k]:cut[k + 1]], scale, fps, xf, crf) for k in range(parts)]
+    with mp.get_context("fork").Pool(jobs) as pool:
+        files = []
+        for o in pool.imap(_hq_part, work):
+            files.append(o); print("part", len(files), "/", parts, flush=True)
+    lst = f"/home/claude/video/{tag}_parts.txt"
+    open(lst, "w").write("".join(f"file '{p}'\n" for p in files))
+    final, end = f"/home/claude/video/{tag}.mp4", len(fr) / fps
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst]
+    if score:
+        wav = f"/home/claude/video/{tag}.wav"
+        score(wav, list(np.cumsum([0] + [s.dur for s in scenes[:-1]])), end)
+        cmd += ["-i", wav, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "256k"]
+    subprocess.run(cmd + ["-c:v", "copy", "-movflags", "+faststart", final], check=True)
+    for p in files:
+        os.remove(p)
+    print(tag, "done", round(end, 2), f"{W * scale}x{H * scale}@{fps}", round(os.path.getsize(final) / 1e6, 1), "MB")
 
 
 def still(scene, t, path, seed=0):

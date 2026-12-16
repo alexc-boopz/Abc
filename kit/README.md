@@ -84,3 +84,18 @@ Keep posting every slot. Since Dec 14 that means every 2 hours, day and night (0
 - For a "You decide" follow-up, read the votes, but don't wait for them. With no votes, pick the funnier option and say so in the hook.
 - Keep scripts within the 18-30 s target so rendering stays fast (about 1.5 minutes for 20 s).
 - The only acceptable reason to miss a slot is that both free upload routes are out of quota. Leave the episode unposted for the next run, as before.
+
+## Story experiment (user request, Dec 15): Parts 56 and 57
+
+The user asked to try slower, deeper stories for the next couple of posts: keep the Christmas mood, very intriguing hooks, slower pacing, smoother animation, 4K. Parts 56 and 57 are that test, already rendered and in `videos/`; runs just post them like any unposted Part. **From Part 58 on, go back to the normal rules above** (18-30 s, 1080p, 30 fps) unless the user says to continue. Part 58 can still pay off Part 55's vote (who ate the cookies).
+
+How they were made (reuse this when the user wants more story episodes):
+- Format name: `[format: Story / mystery]`. One mystery question in frame 1, one reveal, one kind ending. About 55 s, 10-11 shots of 4.5-6 s, one short thought per caption, at least 1.5 s of reading time each, and the reveal line on screen longest.
+- `smooth_mode()` at the top of epN.py: slow eased poses, real eyelid blinks, fluid keyframes. `SUB([...], t, y, until, size, color)` = vector captions that fade (sharp in 4K). `Cam(..., ease=False)` gives a steady drift.
+- `run_hq("epN", scenes, score)` renders 2160x3840 at 60 fps with dissolves between scenes (`scene.xf` = seconds). It takes about 14 minutes on 2 cores, so it does NOT fit safely inside a normal 25-minute run: render story episodes ahead of time. Keep the file under 95 MB (GitHub's limit is 100 MB); `crf=22` gives about 1 MB per second.
+- Calm music: musicbox style at 58-90 BPM with a soft wind bed, and few sound effects.
+- If an upload route rejects a 4K file for its size, make a smaller copy (`ffmpeg -i in.mp4 -vf scale=1080:1920 -c:v libx264 -crf 18 -c:a copy out.mp4`), push it over the same videos/ path and post that rather than missing the slot.
+
+How to judge it: when Windsor's retention data for Dec 16 arrives (about 3 days later), compare engaged_views / views, average_view_duration (seconds, not only percent, because these are twice as long), likes and comments of Parts 56-57 with Parts 50-55, and write the result here.
+
+Also fixed on Dec 15: the sad/worried and angry/shout eyebrows in anim.py were swapped. All later episodes get the right ones.
