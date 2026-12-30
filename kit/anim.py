@@ -461,6 +461,8 @@ class Human(Actor):
         if SMOOTH:          # eyes also close for an instant while the expression changes
             lid = min(_lid((t + self.seed * 3.1 + 1.7) % 3.4), _lid(max(0, self.expr(t)[2] + .09), .2))
             blink = lid < 0.18
+        if getattr(self, "noblink", False):   # staring contests (Part 126)
+            blink, lid = False, 1.0
         lx, ly = self.look(t)
         ey = -20
         for sd in (-1, 1):
@@ -633,6 +635,8 @@ class Cat(Actor):
         if SMOOTH:
             lid = min(_lid((t + self.seed * 1.7 + 2.2) % 4.1, .26), _lid(max(0, self.expr(t)[2] + .09), .2))
             blink = lid < 0.18
+        if getattr(self, "noblink", False):   # staring contests (Part 126)
+            blink, lid = False, 1.0
         lx, ly = self.look(t)
         for sd in (-1, 1):
             ex, ey = sd * 66, -12
